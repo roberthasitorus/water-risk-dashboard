@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Water Quality & Microbial Risk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root{
+    --ink-900:#0d1e22;
+    --ink-800:#122a30;
+    --ink-700:#1a3941;
+    --paper:#eef4f2;
+    --paper-dim:#c9d8d4;
+    --teal:#4fb3a9;
+    --teal-dim:#2f6f68;
+    --amber:#d98544;
+    --amber-dim:#8a5427;
+    --rust:#c25a4a;
+    --safe:#6fa97c;
+    --line: rgba(238,244,242,0.14);
+    --line-strong: rgba(238,244,242,0.28);
+    --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+    --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --bg: var(--ink-900);
+    --bg-panel: var(--ink-800);
+    --fg: var(--paper);
+    --fg-dim: var(--paper-dim);
+    --border: var(--line);
+    --border-strong: var(--line-strong);
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){
+      --bg:#f3f0e8;
+      --bg-panel:#ffffff;
+      --fg:#16211f;
+      --fg-dim:#5b6764;
+      --border: rgba(22,33,31,0.12);
+      --border-strong: rgba(22,33,31,0.24);
+      --amber-dim:#b8703a;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f3f0e8;
+    --bg-panel:#ffffff;
+    --fg:#16211f;
+    --fg-dim:#5b6764;
+    --border: rgba(22,33,31,0.12);
+    --border-strong: rgba(22,33,31,0.24);
+    --amber-dim:#b8703a;
+  }
+  :root[data-theme="dark"]{
+    --bg: var(--ink-900);
+    --bg-panel: var(--ink-800);
+    --fg: var(--paper);
+    --fg-dim: var(--paper-dim);
+    --border: var(--line);
+    --border-strong: var(--line-strong);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--fg);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  a{color:inherit;}
+
+  .wrap{
+    max-width:920px;
+    margin:0 auto;
+    padding:20px 16px 64px;
+  }
+
+  header.top{
+    padding-bottom:18px;
+    border-bottom:1px solid var(--border-strong);
+    margin-bottom:20px;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:0.02em;
+    color:var(--teal);
+    margin-bottom:8px;
+  }
+  h1{
+    font-family:var(--font-display);
+    font-weight:500;
+    font-size:clamp(26px, 6vw, 34px);
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  .sub{
+    color:var(--fg-dim);
+    font-size:14.5px;
+    max-width:52ch;
+  }
+
+  section{margin-bottom:26px;}
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:18px;
+  }
+  .panel-title{
+    font-family:var(--font-display);
+    font-size:16px;
+    font-weight:500;
+    margin:0 0 12px;
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .panel-title small{
+    font-family:var(--font-body);
+    font-size:12px;
+    color:var(--fg-dim);
+    font-weight:500;
+  }
+
+  /* input row */
+  .input-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .btn{
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:13.5px;
+    padding:10px 14px;
+    border-radius:7px;
+    border:1px solid var(--border-strong);
+    background:transparent;
+    color:var(--fg);
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .btn:hover{border-color:var(--teal);}
+  .btn:focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+  .btn.primary{
+    background:var(--teal);
+    border-color:var(--teal);
+    color:#062421;
+  }
+  .btn.primary:hover{background:#5cc0b5;}
+  select.sample-select{
+    font-family:var(--font-body);
+    font-size:13.5px;
+    font-weight:500;
+    padding:10px 12px;
+    border-radius:7px;
+    border:1px solid var(--border-strong);
+    background:var(--bg-panel);
+    color:var(--fg);
+    flex:1;
+    min-width:180px;
+  }
+  input[type=file]{display:none;}
+  .file-note{
+    font-size:12px;
+    color:var(--fg-dim);
+    margin-top:8px;
+  }
+
+  /* summary grid */
+  .stat-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(130px,1fr));
+    gap:1px;
+    background:var(--border);
+    border:1px solid var(--border);
+    border-radius:10px;
+    overflow:hidden;
+  }
+  .stat{
+    background:var(--bg-panel);
+    padding:14px 16px;
+  }
+  .stat .label{
+    font-size:12px;
+    color:var(--fg-dim);
+    margin-bottom:6px;
+  }
+  .stat .value{
+    font-family:var(--font-mono);
+    font-size:20px;
+    font-weight:500;
+  }
+  .stat .unit{
+    font-size:12px;
+    color:var(--fg-dim);
+    margin-left:3px;
+  }
+
+  /* risk panel */
+  .risk-layout{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:18px;
+  }
+  @media(min-width:640px){
+    .risk-layout{grid-template-columns: 1.1fr 1fr;}
+  }
+  .risk-readout{
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap:10px;
+  }
+  .risk-tag{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    font-weight:600;
+    padding:5px 10px;
+    border-radius:5px;
+    width:fit-content;
+  }
+  .risk-tag .dot{width:7px;height:7px;border-radius:50%;}
+  .risk-tag.low{background:rgba(111,169,124,0.15); color:var(--safe);}
+  .risk-tag.low .dot{background:var(--safe);}
+  .risk-tag.moderate{background:rgba(217,133,68,0.15); color:var(--amber);}
+  .risk-tag.moderate .dot{background:var(--amber);}
+  .risk-tag.high{background:rgba(194,90,74,0.16); color:var(--rust);}
+  .risk-tag.high .dot{background:var(--rust);}
+
+  .prob-line{
+    font-family:var(--font-mono);
+    font-size:38px;
+    font-weight:500;
+    line-height:1;
+  }
+  .prob-line span{font-size:16px; color:var(--fg-dim); font-weight:400;}
+  .risk-desc{
+    font-size:13.5px;
+    color:var(--fg-dim);
+    max-width:46ch;
+  }
+  .risk-bar-track{
+    height:8px;
+    border-radius:5px;
+    background:var(--border);
+    overflow:hidden;
+    margin-top:2px;
+  }
+  .risk-bar-fill{
+    height:100%;
+    border-radius:5px;
+    transition:width .5s ease, background .3s ease;
+  }
+
+  canvas{max-width:100%;}
+
+  /* tabs */
+  .tabs{
+    display:flex;
+    gap:4px;
+    border-bottom:1px solid var(--border-strong);
+    margin-bottom:16px;
+  }
+  .tab-btn{
+    font-family:var(--font-body);
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--fg-dim);
+    background:none;
+    border:none;
+    padding:9px 4px;
+    margin-right:18px;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    transition:color .15s ease, border-color .15s ease;
+  }
+  .tab-btn:hover{color:var(--fg);}
+  .tab-btn.active{color:var(--fg); border-bottom-color:var(--teal);}
+  .tab-panel{display:none;}
+  .tab-panel.active{display:block;}
+
+  .axis-row{
+    display:flex;
+    gap:10px;
+    margin-bottom:14px;
+    flex-wrap:wrap;
+  }
+  .axis-row label{
+    font-size:12px;
+    color:var(--fg-dim);
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+  }
+  .axis-row select{
+    font-family:var(--font-body);
+    font-size:13px;
+    padding:7px 9px;
+    border-radius:6px;
+    border:1px solid var(--border-strong);
+    background:var(--bg-panel);
+    color:var(--fg);
+  }
+
+  .metric-row{
+    display:flex;
+    gap:22px;
+    flex-wrap:wrap;
+    margin-bottom:16px;
+  }
+  .metric{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+  }
+  .metric .n{font-family:var(--font-mono); font-size:22px; font-weight:500;}
+  .metric .l{font-size:11.5px; color:var(--fg-dim);}
+
+  .method-note{
+    font-size:13px;
+    color:var(--fg-dim);
+    border-left:2px solid var(--border-strong);
+    padding-left:12px;
+    margin-top:14px;
+  }
+  .method-note strong{color:var(--fg); font-weight:600;}
+
+  footer{
+    margin-top:30px;
+    padding-top:16px;
+    border-top:1px solid var(--border);
+    font-size:12px;
+    color:var(--fg-dim);
+  }
+
+  ::selection{background:var(--teal); color:#062421;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1>Water Quality & Microbial Risk</h1>
+    <p class="sub">Estimating contamination risk from routine field measurements — turbidity, conductivity, temperature, pH — instead of waiting on slow microbial culture results.</p>
+  </header>
+
+  <section>
+    <div class="panel">
+      <div class="panel-title">Load a sample</div>
+      <div class="input-row">
+        <button class="btn primary" id="uploadBtn">Upload CSV</button>
+        <input type="file" id="csvInput" accept=".csv" />
+        <select class="sample-select" id="sampleSelect"></select>
+      </div>
+      <div class="file-note" id="fileNote">Six preset field samples are loaded below. Upload your own CSV with columns <code>ph, turbidity, conductivity, temperature, ecoli</code> (E. coli optional) to replace them.</div>
+    </div>
+  </section>
+
+  <section>
+    <div class="stat-grid" id="statGrid"></div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <div class="panel-title">Microbial risk <small id="sampleLabel"></small></div>
+      <div class="risk-layout">
+        <div class="risk-readout">
+          <span class="risk-tag" id="riskTag"><span class="dot"></span><span id="riskTagText">—</span></span>
+          <div class="prob-line" id="probLine">—<span> predicted probability</span></div>
+          <div class="risk-bar-track"><div class="risk-bar-fill" id="riskBarFill" style="width:0%"></div></div>
+          <p class="risk-desc" id="riskDesc"></p>
+        </div>
+        <div>
+          <canvas id="importanceChart" height="150"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="relationships">Explore relationships</button>
+      <button class="tab-btn" data-tab="performance">Model notes</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-relationships">
+      <div class="panel">
+        <div class="axis-row">
+          <label>X axis
+            <select id="xAxisSelect"></select>
+          </label>
+          <label>Y axis
+            <select id="yAxisSelect"></select>
+          </label>
+        </div>
+        <canvas id="scatterChart" height="220"></canvas>
+        <p class="method-note">Each point is one sample from the set below. Color encodes predicted risk — <strong style="color:#6fa97c">low</strong>, <strong style="color:#d98544">moderate</strong>, <strong style="color:#c25a4a">high</strong>. The current sample is outlined.</p>
+      </div>
+    </div>
+
+    <div class="tab-panel" id="tab-performance">
+      <div class="panel">
+        <div class="metric-row">
+          <div class="metric"><span class="n">4</span><span class="l">input variables</span></div>
+          <div class="metric"><span class="n" id="nSamplesMetric">6</span><span class="l">samples loaded</span></div>
+          <div class="metric"><span class="n">Logistic</span><span class="l">scoring rule</span></div>
+        </div>
+        <p class="method-note">
+          <strong>How the score is built.</strong> Turbidity, conductivity, temperature, and pH are each standardized against typical freshwater ranges, weighted by how strongly they're associated with microbial contamination in the water-quality literature, and combined into a probability with a sigmoid function — the same shape as a fitted logistic regression, using illustrative rather than fitted coefficients.
+        </p>
+        <p class="method-note">
+          <strong>Why leave out E. coli.</strong> E. coli count is the thing you're usually trying to predict before a slow lab culture comes back, so it's shown for comparison but isn't fed into the score — using it as an input would be circular.
+        </p>
+        <p class="method-note">
+          <strong>Next step for the real project.</strong> Replace the fixed weights in <code>scoreSample()</code> with coefficients fit on your own labeled dataset (logistic regression or a small tree ensemble), and swap this note for real cross-validated accuracy, ROC-AUC, and a confusion matrix once you have held-out test data.
+        </p>
+      </div>
+    </div>
+  </section>
+
+
+</div>
+
+<script>
+(function(){
+
+  // ---------- sample data ----------
+  const PRESETS = [
+    { id:'well-a',   name:'Shallow well — rural site A', ph:6.4, turbidity:9.2,  conductivity:610, temperature:27.5, ecoli:38 },
+    { id:'well-b',   name:'Deep well — rural site B',    ph:7.1, turbidity:2.1,  conductivity:340, temperature:24.0, ecoli:2  },
+    { id:'river',    name:'River intake, dry season',    ph:7.6, turbidity:14.8, conductivity:480, temperature:29.2, ecoli:64 },
+    { id:'tap',      name:'Municipal tap',                ph:7.2, turbidity:3.8,  conductivity:420, temperature:23.1, ecoli:14 },
+    { id:'rain',     name:'Collected rainwater tank',     ph:6.1, turbidity:1.4,  conductivity:95,  temperature:22.4, ecoli:1  },
+    { id:'flood',    name:'Post-flood surface water',     ph:7.9, turbidity:38.5, conductivity:710, temperature:30.6, ecoli:210 },
+  ];
+
+  const FIELDS = ['turbidity','conductivity','temperature','ph'];
+  const FIELD_META = {
+    ph:           { label:'pH',           unit:'',        mean:7.0,  std:0.6, coef:-0.9 },
+    turbidity:    { label:'Turbidity',    unit:'NTU',     mean:8,    std:8,   coef: 1.6 },
+    conductivity: { label:'Conductivity', unit:'µS/cm',   mean:400,  std:180, coef: 0.9 },
+    temperature:  { label:'Temperature',  unit:'°C',      mean:25,   std:4,   coef: 0.7 },
+    ecoli:        { label:'E. coli',      unit:'CFU/100mL' }
+  };
+
+  let samples = PRESETS.slice();
+  let currentIndex = 0;
+
+  // ---------- scoring ----------
+  function sigmoid(x){ return 1/(1+Math.exp(-x)); }
+
+  function scoreSample(s){
+    let z = -0.4; // intercept
+    FIELDS.forEach(f=>{
+      const m = FIELD_META[f];
+      const val = (f==='ph') ? Math.abs(s[f]-7.0) : s[f]; // ph uses deviation from neutral
+      const mean = (f==='ph') ? 0.6 : m.mean;
+      const std = m.std;
+      z += m.coef * ((val-mean)/std);
+    });
+    return Math.min(0.98, Math.max(0.02, sigmoid(z)));
+  }
+
+  function riskLabel(p){
+    if(p < 0.33) return 'low';
+    if(p < 0.66) return 'moderate';
+    return 'high';
+  }
+
+  function importanceWeights(){
+    const raw = FIELDS.map(f=>Math.abs(FIELD_META[f].coef));
+    const sum = raw.reduce((a,b)=>a+b,0);
+    return FIELDS.map((f,i)=>({ field:f, pct: raw[i]/sum*100 }));
+  }
+
+  // ---------- rendering ----------
+  const riskColor = { low:'#6fa97c', moderate:'#d98544', high:'#c25a4a' };
+
+  function renderStats(s){
+    const grid = document.getElementById('statGrid');
+    const rows = [
+      ['pH', s.ph.toFixed(1), ''],
+      ['Turbidity', s.turbidity.toFixed(1), 'NTU'],
+      ['Conductivity', Math.round(s.conductivity), 'µS/cm'],
+      ['E. coli', Math.round(s.ecoli), 'CFU/100mL'],
+    ];
+    grid.innerHTML = rows.map(r=>`
+      <div class="stat">
+        <div class="label">${r[0]}</div>
+        <div class="value">${r[1]}<span class="unit">${r[2]}</span></div>
+      </div>`).join('');
+  }
+
+  function renderRisk(s){
+    const p = scoreSample(s);
+    const label = riskLabel(p);
+    document.getElementById('sampleLabel').textContent = s.name;
+    const tag = document.getElementById('riskTag');
+    tag.className = 'risk-tag ' + label;
+    document.getElementById('riskTagText').textContent = label.toUpperCase();
+    document.getElementById('probLine').innerHTML = Math.round(p*100) + '%<span> predicted probability</span>';
+    const fill = document.getElementById('riskBarFill');
+    fill.style.width = Math.round(p*100) + '%';
+    fill.style.background = riskColor[label];
+
+    const measured = s.ecoli;
+    const measuredNote = (measured !== undefined)
+      ? ` Measured E. coli on this sample is ${Math.round(measured)} CFU/100mL, shown here for comparison, not as a model input.`
+      : '';
+    document.getElementById('riskDesc').textContent =
+      `Based on turbidity, conductivity, temperature, and pH alone.${measuredNote}`;
+  }
+
+  let importanceChart, scatterChart;
+
+  function renderImportanceChart(){
+    const weights = importanceWeights();
+    const ctx = document.getElementById('importanceChart').getContext('2d');
+    const labels = weights.map(w=>FIELD_META[w.field].label);
+    const data = weights.map(w=>w.pct);
+    if(importanceChart) importanceChart.destroy();
+    importanceChart = new Chart(ctx, {
+      type:'bar',
+      data:{ labels, datasets:[{ data, backgroundColor:'#4fb3a9', borderRadius:4, barThickness:16 }] },
+      options:{
+        indexAxis:'y',
+        responsive:true,
+        maintainAspectRatio:true,
+        plugins:{ legend:{display:false}, tooltip:{ callbacks:{ label: c => c.parsed.x.toFixed(0)+'% relative weight' } } },
+        scales:{
+          x:{ display:false, max: Math.max(...data)*1.25 },
+          y:{ grid:{display:false}, ticks:{ color:getVar('--fg-dim'), font:{ family:'Inter', size:12 } } }
+        }
+      }
+    });
+  }
+
+  function getVar(name){
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#999';
+  }
+
+  function populateAxisSelects(){
+    const opts = FIELDS.map(f=>`<option value="${f}">${FIELD_META[f].label}</option>`).join('');
+    document.getElementById('xAxisSelect').innerHTML = opts;
+    document.getElementById('yAxisSelect').innerHTML = opts;
+    document.getElementById('xAxisSelect').value = 'turbidity';
+    document.getElementById('yAxisSelect').value = 'conductivity';
+  }
+
+  function renderScatter(){
+    const xf = document.getElementById('xAxisSelect').value;
+    const yf = document.getElementById('yAxisSelect').value;
+    const ctx = document.getElementById('scatterChart').getContext('2d');
+
+    const points = samples.map((s,i)=>{
+      const p = scoreSample(s);
+      return { x:s[xf], y:s[yf], label:riskLabel(p), current:i===currentIndex, name:s.name };
+    });
+
+    if(scatterChart) scatterChart.destroy();
+    scatterChart = new Chart(ctx, {
+      type:'scatter',
+      data:{
+        datasets:[{
+          data: points,
+          pointRadius: points.map(p=>p.current?9:6),
+          pointBorderWidth: points.map(p=>p.current?2.5:0),
+          pointBorderColor: getVar('--fg'),
+          pointBackgroundColor: points.map(p=>riskColor[p.label]),
+        }]
+      },
+      options:{
+        responsive:true,
+        maintainAspectRatio:true,
+        plugins:{
+          legend:{display:false},
+          tooltip:{ callbacks:{ label: c => `${c.raw.name}: ${xf}=${c.raw.x}, ${yf}=${c.raw.y}` } }
+        },
+        scales:{
+          x:{ title:{ display:true, text:`${FIELD_META[xf].label}${FIELD_META[xf].unit?' ('+FIELD_META[xf].unit+')':''}`, color:getVar('--fg-dim') }, grid:{ color:getVar('--border') }, ticks:{ color:getVar('--fg-dim') } },
+          y:{ title:{ display:true, text:`${FIELD_META[yf].label}${FIELD_META[yf].unit?' ('+FIELD_META[yf].unit+')':''}`, color:getVar('--fg-dim') }, grid:{ color:getVar('--border') }, ticks:{ color:getVar('--fg-dim') } }
+        }
+      }
+    });
+  }
+
+  function populateSampleSelect(){
+    const sel = document.getElementById('sampleSelect');
+    sel.innerHTML = samples.map((s,i)=>`<option value="${i}">${s.name}</option>`).join('');
+    sel.value = currentIndex;
+    document.getElementById('nSamplesMetric').textContent = samples.length;
+  }
+
+  function renderAll(){
+    populateSampleSelect();
+    renderStats(samples[currentIndex]);
+    renderRisk(samples[currentIndex]);
+    renderImportanceChart();
+    renderScatter();
+  }
+
+  // ---------- interactions ----------
+  document.getElementById('sampleSelect').addEventListener('change', e=>{
+    currentIndex = parseInt(e.target.value,10);
+    renderStats(samples[currentIndex]);
+    renderRisk(samples[currentIndex]);
+    renderScatter();
+  });
+
+  document.getElementById('uploadBtn').addEventListener('click', ()=>{
+    document.getElementById('csvInput').click();
+  });
+
+  document.getElementById('csvInput').addEventListener('change', e=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    Papa.parse(file, {
+      header:true,
+      dynamicTyping:true,
+      skipEmptyLines:true,
+      complete: results => {
+        const rows = results.data
+          .map((r,i)=>{
+            const norm = {};
+            Object.keys(r).forEach(k => norm[k.trim().toLowerCase()] = r[k]);
+            return {
+              id:'row-'+i,
+              name: norm.name || norm.sample || ('Sample '+(i+1)),
+              ph: Number(norm.ph),
+              turbidity: Number(norm.turbidity),
+              conductivity: Number(norm.conductivity),
+              temperature: Number(norm.temperature),
+              ecoli: norm.ecoli !== undefined ? Number(norm.ecoli) : undefined,
+            };
+          })
+          .filter(r => Number.isFinite(r.ph) && Number.isFinite(r.turbidity) && Number.isFinite(r.conductivity) && Number.isFinite(r.temperature));
+
+        if(rows.length === 0){
+          document.getElementById('fileNote').textContent = 'Could not find valid rows — check for ph, turbidity, conductivity, temperature columns. Presets are still loaded below.';
+          return;
+        }
+        samples = rows;
+        currentIndex = 0;
+        document.getElementById('fileNote').textContent = `Loaded ${rows.length} sample${rows.length===1?'':'s'} from ${file.name}.`;
+        renderAll();
+      }
+    });
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+      if(btn.dataset.tab === 'relationships') renderScatter();
+    });
+  });
+
+  document.getElementById('xAxisSelect').addEventListener('change', renderScatter);
+  document.getElementById('yAxisSelect').addEventListener('change', renderScatter);
+
+  populateAxisSelects();
+  renderAll();
+})();
+</script>
+</body>
+</html>
